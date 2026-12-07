@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/auth_service.dart';
+
 /// Pantalla de inicio: aquí se mostrará la lista de mascotas registradas.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -12,6 +14,13 @@ class HomeScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('PetCare'),
         backgroundColor: colors.primaryContainer,
+        actions: [
+          IconButton(
+            tooltip: 'Cerrar sesión',
+            icon: const Icon(Icons.logout),
+            onPressed: () => AuthService().cerrarSesion(),
+          ),
+        ],
       ),
       body: Center(
         child: Padding(
