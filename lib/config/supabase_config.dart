@@ -7,11 +7,12 @@ class SupabaseConfig {
 
   static const String url = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'PEGAR_AQUI_LA_URL',
+    defaultValue: 'https://hqtiwhofvdooyplyyryi.supabase.co',
   );
 
   static const String publishableKey = String.fromEnvironment(
     'SUPABASE_KEY',
-    defaultValue: 'PEGAR_AQUI_LA_CLAVE_PUBLICABLE',
+    defaultValue:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxdGl3aG9mdmRvb3lwbHl5cnlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1Mzc4NjIsImV4cCI6MjExMjExMzg2Mn0.7fxnWEfRIwX4FdNkJS_OKDx1ga_fuX4HyEU_nOBe-Ks',
   );
 }
