@@ -1,9 +1,16 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'screens/home_screen.dart';
+import 'config/supabase_config.dart';
 import 'utils/app_theme.dart';
+import 'widgets/auth_gate.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.publishableKey,
+  );
   runApp(const PetCareApp());
 }
 
@@ -16,7 +23,7 @@ class PetCareApp extends StatelessWidget {
       title: 'PetCare',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: const HomeScreen(),
+      home: const AuthGate(),
     );
   }
 }
