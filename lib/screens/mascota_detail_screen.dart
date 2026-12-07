@@ -30,8 +30,11 @@ class _MascotaDetailScreenState extends State<MascotaDetailScreen> {
     _vacunas = _servicio.listarVacunas(_mascota.id!);
   }
 
-  void _recargarVacunas() =>
-      setState(() => _vacunas = _servicio.listarVacunas(_mascota.id!));
+  void _recargarVacunas() {
+    setState(() {
+      _vacunas = _servicio.listarVacunas(_mascota.id!);
+    });
+  }
 
   void _mostrar(String mensaje) =>
       ScaffoldMessenger.of(context)

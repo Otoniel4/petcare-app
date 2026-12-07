@@ -27,7 +27,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _recargar() async {
     final futuro = _servicio.listarMascotas();
-    setState(() => _mascotas = futuro);
+    setState(() {
+      _mascotas = futuro;
+    });
     await futuro;
   }
 
