@@ -1,9 +1,13 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
 
-import '../../services/auth_service.dart';
+import '../../models/perfil.dart';
 import '../../utils/validators.dart';
+import '../../viewmodels/sesion_viewmodel.dart';
+import '../../widgets/comunes.dart';
 
+/// Registro con selección de rol: dueño de mascota o veterinario.
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -13,14 +17,16 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _contrasena = TextEditingController();
   final _confirmar = TextEditingController();
-  final _auth = AuthService();
+  Rol _rol = Rol.dueno;
   bool _cargando = false;
 
   @override
   void dispose() {
+    _nombre.dispose();
     _correo.dispose();
     _contrasena.dispose();
     _confirmar.dispose();
@@ -30,33 +36,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _registrar() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _cargando = true);
-    try {
-      final conSesion = await _auth.registrarse(_correo.text, _contrasena.text);
-      if (!mounted) return;
-      if (conSesion) {
-        // La sesión ya está activa: AuthGate muestra la pantalla de inicio.
-        Navigator.of(context).pop();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cuenta creada. Revisa tu correo para confirmarla.'),
-          ),
+    final (error, requiereConfirmacion) = await context
+        .read<SesionViewModel>()
+        .registrarse(
+          correo: _correo.text,
+          contrasena: _contrasena.text,
+          nombre: _nombre.text,
+          rol: _rol,
         );
-        Navigator.of(context).pop();
-      }
-    } on AuthException catch (e) {
-      _mostrar(e.message);
-    } catch (_) {
-      _mostrar('No se pudo conectar. Revisa tu internet.');
-    } finally {
-      if (mounted) setState(() => _cargando = false);
-    }
-  }
-
-  void _mostrar(String mensaje) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensaje)));
+    setState(() => _cargando = false);
+    if (error != null) {
+      mostrarMensaje(context, error);
+    } else if (requiereConfirmacion) {
+      mostrarMensaje(
+        context,
+        'Cuenta creada. Revisa tu correo para confirmarla.',
+      );
+      context.pop();
+    }
+    // Si la sesión quedó activa, el router lleva al inicio según el rol.
   }
 
   @override
@@ -67,12 +66,54 @@ class _RegisterScreenState extends State<RegisterScreen> {
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('Soy...', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              SegmentedButton<Rol>(
+                segments: const [
+                  ButtonSegment(
+                    value: Rol.dueno,
+                    icon: Icon(Icons.pets),
+                    label: Text('Dueño'),
+                  ),
+                  ButtonSegment(
+                    value: Rol.veterinario,
+                    icon: Icon(Icons.medical_services),
+                    label: Text('Veterinario'),
+                  ),
+                ],
+                selected: {_rol},
+                onSelectionChanged: (s) => setState(() => _rol = s.first),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _rol == Rol.dueno
+                    ? 'Consulta las mascotas, vacunas y citas que registra tu veterinario.'
+                    : 'Registra a tus pacientes, sus vacunas y agenda sus citas.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 20),
+              TextFormField(
+                controller: _nombre,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: _rol == Rol.veterinario
+                      ? 'Nombre (ej. Dra. Ana López)'
+                      : 'Nombre',
+                  prefixIcon: const Icon(Icons.badge_outlined),
+                  border: const OutlineInputBorder(),
+                ),
+                validator: Validators.nombrePersona,
+              ),
+              const SizedBox(height: 16),
               TextFormField(
                 controller: _correo,
                 keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                enableSuggestions: false,
                 decoration: const InputDecoration(
                   labelText: 'Correo',
                   prefixIcon: Icon(Icons.email_outlined),
@@ -113,7 +154,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Registrarme'),
+                    : Text('Registrarme como ${_rol.texto.toLowerCase()}'),
               ),
             ],
           ),
