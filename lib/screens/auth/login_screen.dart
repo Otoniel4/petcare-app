@@ -1,9 +1,11 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:provider/provider.dart';
 
-import '../../services/auth_service.dart';
+import '../../router.dart';
 import '../../utils/validators.dart';
-import 'register_screen.dart';
+import '../../viewmodels/sesion_viewmodel.dart';
+import '../../widgets/comunes.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,7 +18,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _contrasena = TextEditingController();
-  final _auth = AuthService();
   bool _cargando = false;
   bool _ocultar = true;
 
@@ -30,25 +31,14 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _entrar() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _cargando = true);
-    try {
-      await _auth.iniciarSesion(_correo.text, _contrasena.text);
-    } on AuthException catch (e) {
-      _mostrar(
-        e.message == 'Invalid login credentials'
-            ? 'Correo o contraseña incorrectos'
-            : e.message,
-      );
-    } catch (_) {
-      _mostrar('No se pudo conectar. Revisa tu internet.');
-    } finally {
-      if (mounted) setState(() => _cargando = false);
-    }
-  }
-
-  void _mostrar(String mensaje) {
+    final error = await context.read<SesionViewModel>().iniciarSesion(
+      _correo.text,
+      _contrasena.text,
+    );
+    // Si todo salió bien, el router lleva al inicio según el rol.
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensaje)));
+    setState(() => _cargando = false);
+    if (error != null) mostrarMensaje(context, error);
   }
 
   @override
@@ -73,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Inicia sesión para ver a tus mascotas',
+                    'Dueños y veterinarios, conectados',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
@@ -103,6 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     validator: Validators.contrasena,
+                    onFieldSubmitted: (_) => _entrar(),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
@@ -119,11 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextButton(
                     onPressed: _cargando
                         ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const RegisterScreen(),
-                            ),
-                          ),
+                        : () => context.push(Rutas.registro),
                     child: const Text('¿No tienes cuenta? Regístrate'),
                   ),
                 ],

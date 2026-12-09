@@ -21,5 +21,10 @@ void main() {
     expect(Validators.correo('ana@'), 'Correo no válido');
     expect(Validators.contrasena('123'), 'Mínimo 6 caracteres');
     expect(Validators.contrasena('123456'), isNull);
+    expect(Validators.peso('abc'), 'Número no válido');
+    expect(Validators.peso('-3'), 'Debe estar entre 0 y 200 kg');
+    expect(Validators.peso('12,5'), isNull);
+    expect(Validators.telefono('55 1234 5678'), isNull);
+    expect(Validators.telefono('12ab'), 'Teléfono no válido');
   });
 }
