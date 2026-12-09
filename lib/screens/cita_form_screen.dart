@@ -114,7 +114,12 @@ class _CitaFormScreenState extends State<CitaFormScreen> {
         key: _formKey,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewPaddingOf(context).bottom,
+          ),
           children: [
             DropdownButtonFormField<String>(
               initialValue: _mascotaId,

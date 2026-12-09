@@ -66,7 +66,7 @@ class LocalDb {
           'user_id': userId,
           'datos': jsonEncode(mascotas[i].toCache()),
           'orden': i,
-        });
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }

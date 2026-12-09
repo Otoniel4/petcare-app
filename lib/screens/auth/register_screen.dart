@@ -91,8 +91,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 8),
               Text(
                 _rol == Rol.dueno
-                    ? 'Registra a tus mascotas, sus vacunas y agenda citas con veterinarios.'
-                    : 'Recibe citas, atiende pacientes y registra sus vacunas.',
+                    ? 'Consulta las mascotas, vacunas y citas que registra tu veterinario.'
+                    : 'Registra a tus pacientes, sus vacunas y agenda sus citas.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 20),
