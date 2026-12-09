@@ -6,6 +6,7 @@ class Vacuna {
   final String tipo; // 'vacuna' o 'desparasitacion'
   final DateTime fechaAplicada;
   final DateTime? proximaDosis;
+  final String? registradaPor; // user_id de quien la registró
 
   const Vacuna({
     this.id,
@@ -14,6 +15,7 @@ class Vacuna {
     required this.tipo,
     required this.fechaAplicada,
     this.proximaDosis,
+    this.registradaPor,
   });
 
   factory Vacuna.fromMap(Map<String, dynamic> map) => Vacuna(
@@ -25,6 +27,7 @@ class Vacuna {
     proximaDosis: map['proxima_dosis'] == null
         ? null
         : DateTime.parse(map['proxima_dosis'] as String),
+    registradaPor: map['user_id'] as String?,
   );
 
   Map<String, dynamic> toMap() => {

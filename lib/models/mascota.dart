@@ -1,4 +1,4 @@
-/// Mascota registrada por el usuario (tabla `mascotas`).
+/// Mascota registrada por un dueño (tabla `mascotas`).
 class Mascota {
   final String? id;
   final String nombre;
@@ -6,6 +6,8 @@ class Mascota {
   final String? raza;
   final DateTime? fechaNacimiento;
   final double? peso;
+  final String? fotoUrl;
+  final String? userId;
 
   const Mascota({
     this.id,
@@ -14,6 +16,8 @@ class Mascota {
     this.raza,
     this.fechaNacimiento,
     this.peso,
+    this.fotoUrl,
+    this.userId,
   });
 
   factory Mascota.fromMap(Map<String, dynamic> map) => Mascota(
@@ -25,6 +29,8 @@ class Mascota {
         ? null
         : DateTime.parse(map['fecha_nacimiento'] as String),
     peso: (map['peso'] as num?)?.toDouble(),
+    fotoUrl: map['foto_url'] as String?,
+    userId: map['user_id'] as String?,
   );
 
   /// Datos para insertar o actualizar (user_id lo pone la base de datos).
@@ -34,7 +40,11 @@ class Mascota {
     'raza': (raza == null || raza!.isEmpty) ? null : raza,
     'fecha_nacimiento': fechaNacimiento?.toIso8601String().substring(0, 10),
     'peso': peso,
+    'foto_url': fotoUrl,
   };
+
+  /// Formato para la caché local (SQLite): incluye id y dueño.
+  Map<String, dynamic> toCache() => {...toMap(), 'id': id, 'user_id': userId};
 
   /// Edad en texto, por ejemplo "2 años" o "5 meses".
   String? get edad {
