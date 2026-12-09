@@ -1,6 +1,6 @@
 # 🐾 PetCare – App para el cuidado de mascotas
 
-Aplicación móvil en **Flutter** que conecta a **dueños de mascotas** con **veterinarios**. El dueño registra a sus mascotas, lleva sus vacunas, encuentra clínicas en un mapa y agenda citas. El veterinario recibe esas citas en su agenda, consulta el expediente de cada paciente, registra las vacunas que aplica y completa la consulta con sus notas.
+Aplicación móvil en **Flutter** que conecta a **dueños de mascotas** con su **veterinario**. El veterinario registra a cada paciente y lo asigna a su dueño, lleva sus vacunas, agenda las citas y completa cada consulta con su diagnóstico. El dueño consulta desde su teléfono las mascotas, vacunas y citas, y encuentra clínicas en un mapa de Cochabamba.
 
 - **Tablero de Trello:** https://trello.com/b/bJXoMYzi/petcare-app-flutter-para-el-cuidado-de-mascotas
 - **Repositorio:** https://github.com/Otoniel4/petcare-app
@@ -15,26 +15,29 @@ Proyecto **individual**.
 
 ## 2. Roles de usuario
 
-Al registrarse, cada usuario elige su rol. El rol se guarda en la tabla `perfiles` y no se puede cambiar desde la app (un trigger lo bloquea).
+Al registrarse, cada usuario elige su rol. El rol se guarda en la tabla `perfiles` y no se puede cambiar desde la app (un trigger lo bloquea). El nombre solo admite letras: si un perfil tiene un nombre inválido (vacío o con números), la app pide completarlo antes de continuar.
 
 | Función | Dueño | Veterinario |
 |---------|:-----:|:-----------:|
-| Registrar, editar y eliminar mascotas (con foto en Cloudinary) | ✅ | — |
-| Ver vacunas e historial de citas de una mascota | ✅ sus mascotas | ✅ solo pacientes con cita |
-| Registrar vacunas / desparasitaciones | ✅ | ✅ a sus pacientes |
-| Ver clínicas en el mapa y marcar favoritas | ✅ | — |
-| Agendar y cancelar citas | ✅ | cancelar |
-| Agenda: confirmar, atender y completar citas con notas | — | ✅ |
+| Registrar pacientes y asignarlos a su dueño (por correo), con foto en Cloudinary | — | ✅ |
+| Editar y eliminar pacientes | — | ✅ los que tiene a cargo |
+| Ver mascotas, vacunas e historial de citas | ✅ sus mascotas | ✅ sus pacientes |
+| Registrar vacunas / desparasitaciones | — | ✅ |
+| Agendar citas | — | ✅ |
+| Completar citas con diagnóstico | — | ✅ |
+| Cancelar citas | ✅ | ✅ |
+| Ver clínicas en el mapa (Cochabamba) y marcar favoritas | ✅ | — |
 | Datos de la clínica y ubicación en el mapa | — | ✅ |
 
-La seguridad no depende solo de la interfaz: las políticas **RLS** de Supabase impiden que un dueño vea datos de otro dueño y que un veterinario vea mascotas que no tienen cita con él.
+La seguridad no depende solo de la interfaz: las políticas **RLS** de Supabase impiden que un dueño vea datos de otro dueño, que un dueño cree o modifique mascotas o vacunas, y que un veterinario vea mascotas que no son sus pacientes. Un trigger toma el dueño de la cita desde la mascota y solo permite al dueño cancelarla.
 
 ## 3. Recorrido del usuario (MVP)
 
-1. **Veterinario:** se registra con rol *Veterinario* → completa su clínica en *Perfil* → marca la ubicación tocando el mapa.
-2. **Dueño:** se registra con rol *Dueño* → agrega una mascota con foto (se sube a Cloudinary) → abre *Veterinarias*, ve la clínica en el mapa OSM, la marca como favorita (SQLite) y pulsa *Agendar cita aquí*.
-3. **Veterinario:** ve la cita en su *Agenda* → la confirma → abre el expediente de la mascota → registra la vacuna aplicada → *Completar consulta* con el diagnóstico.
-4. **Dueño:** ve la cita como *Completada* con las notas del veterinario y la vacuna nueva en el detalle de su mascota.
+1. **Dueño:** se registra con rol *Dueño* (nombre y correo). Mientras no tenga mascotas, la app le explica que su veterinario las registra en la consulta.
+2. **Veterinario:** se registra con rol *Veterinario* → completa su clínica en *Perfil* y marca la ubicación tocando el mapa.
+3. **Veterinario:** en *Pacientes* → *Registrar paciente* → busca al dueño por su correo → llena los datos de la mascota y su foto (Cloudinary).
+4. **Veterinario:** agenda una cita para el paciente → en la consulta registra la vacuna aplicada → *Completar consulta* con el diagnóstico.
+5. **Dueño:** ve su mascota, la vacuna nueva y la cita *Completada* con las notas del veterinario. En *Veterinarias* encuentra la clínica en el mapa OSM y la marca como favorita (SQLite).
 
 ## 4. Requisitos técnicos y dónde están
 
@@ -56,16 +59,16 @@ La seguridad no depende solo de la interfaz: las políticas **RLS** de Supabase 
 | Tabla | Campos principales | Propósito |
 |-------|-------------------|-----------|
 | `perfiles` | id (= auth.users), nombre, **rol**, clinica, telefono, direccion, latitud, longitud | Rol del usuario y datos de la clínica |
-| `mascotas` | id, user_id, nombre, especie, raza, fecha_nacimiento, peso, foto_url | Mascotas de cada dueño |
+| `mascotas` | id, user_id (dueño), veterinario_id, nombre, especie, raza, fecha_nacimiento, peso, foto_url | Pacientes: los registra el veterinario y pertenecen a un dueño |
 | `vacunas` | id, mascota_id, user_id (quién la registró), nombre, tipo, fecha_aplicada, proxima_dosis | Vacunas y desparasitaciones |
-| `citas` | id, mascota_id, dueno_id, veterinario_id, fecha, motivo, estado, notas | Citas entre dueño y veterinario |
+| `citas` | id, mascota_id, dueno_id, veterinario_id, fecha, motivo, estado, notas | Citas que agenda el veterinario |
 
 **Local (SQLite en el teléfono)**
 
 | Tabla | Propósito |
 |-------|-----------|
 | `mascotas_cache` | Última lista de mascotas descargada; se muestra si no hay internet. |
-| `veterinarios_favoritos` | Veterinarios marcados con ★; aparecen primero al agendar y resaltados en el mapa. |
+| `veterinarios_favoritos` | Clínicas marcadas con ★ por el dueño; aparecen primero en la lista y resaltadas en el mapa. |
 
 ## 6. Estructura del proyecto
 
