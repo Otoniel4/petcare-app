@@ -12,7 +12,6 @@ class SupabaseConfig {
 
   static const String publishableKey = String.fromEnvironment(
     'SUPABASE_KEY',
-    defaultValue:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxdGl3aG9mdmRvb3lwbHl5cnlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1Mzc4NjIsImV4cCI6MjExMjExMzg2Mn0.7fxnWEfRIwX4FdNkJS_OKDx1ga_fuX4HyEU_nOBe-Ks',
+    defaultValue: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxdGl3aG9mdmRvb3lwbHl5cnlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1Mzc4NjIsImV4cCI6MjExMjExMzg2Mn0.7fxnWEfRIwX4FdNkJS_OKDx1ga_fuX4HyEU_nOBe-Ks',
   );
 }
