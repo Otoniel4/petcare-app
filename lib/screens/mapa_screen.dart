@@ -1,5 +1,4 @@
 import 'package:flutter_map/flutter_map.dart';
-import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,15 +6,14 @@ import 'package:provider/provider.dart';
 import '../models/perfil.dart';
 import '../repositories/local_db.dart';
 import '../repositories/perfil_repository.dart';
-import '../router.dart';
 import '../viewmodels/sesion_viewmodel.dart';
 import '../viewmodels/veterinarios_viewmodel.dart';
 import '../widgets/comunes.dart';
 import '../widgets/mapa_base.dart';
 
 /// Mapa (OSM) con las clínicas de los veterinarios registrados.
-/// Al tocar un marcador el dueño puede marcarlo como favorito (SQLite)
-/// o agendar una cita con él.
+/// Se centra en Cochabamba. Al tocar un marcador el dueño ve la clínica,
+/// su dirección y teléfono, y puede marcarla como favorita (SQLite).
 class MapaScreen extends StatelessWidget {
   const MapaScreen({super.key});
 
@@ -56,14 +54,7 @@ class _Mapa extends StatelessWidget {
     } else if (vm.error != null) {
       cuerpo = ErrorConReintento(mensaje: vm.error!, onReintentar: vm.cargar);
     } else {
-      final centro = conUbicacion.isEmpty
-          ? centroPorDefecto
-          : LatLng(
-              conUbicacion.map((v) => v.latitud!).reduce((a, b) => a + b) /
-                  conUbicacion.length,
-              conUbicacion.map((v) => v.longitud!).reduce((a, b) => a + b) /
-                  conUbicacion.length,
-            );
+      const centro = centroPorDefecto;
       cuerpo = Stack(
         children: [
           MapaBase(
@@ -250,14 +241,10 @@ class _FichaVeterinario extends StatelessWidget {
                 ],
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                context.push(Rutas.nuevaCita(veterinarioId: vet.id));
-              },
-              icon: const Icon(Icons.event),
-              label: const Text('Agendar cita aquí'),
+            const SizedBox(height: 12),
+            Text(
+              'Las citas las agenda el veterinario durante la consulta.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),

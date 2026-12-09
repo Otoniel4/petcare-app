@@ -20,6 +20,7 @@ class InicioShell extends StatelessWidget {
     final pestanas = esVet
         ? const [
             (Rutas.citas, Icons.calendar_month, 'Agenda'),
+            (Rutas.mascotas, Icons.pets, 'Pacientes'),
             (Rutas.perfil, Icons.person, 'Perfil'),
           ]
         : const [

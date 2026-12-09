@@ -1,7 +1,7 @@
 /// Estados por los que pasa una cita veterinaria.
 enum EstadoCita {
   pendiente('pendiente', 'Pendiente'),
-  confirmada('confirmada', 'Confirmada'),
+  confirmada('confirmada', 'Programada'),
   completada('completada', 'Completada'),
   cancelada('cancelada', 'Cancelada');
 
@@ -39,7 +39,7 @@ class Cita {
     this.duenoId,
     required this.fecha,
     required this.motivo,
-    this.estado = EstadoCita.pendiente,
+    this.estado = EstadoCita.confirmada,
     this.notas,
     this.mascotaNombre,
     this.mascotaEspecie,
@@ -73,7 +73,7 @@ class Cita {
     );
   }
 
-  /// Datos para agendar (dueno_id lo pone la base de datos).
+  /// Datos para agendar (dueno_id lo toma la base de datos de la mascota).
   Map<String, dynamic> toMap() => {
     'mascota_id': mascotaId,
     'veterinario_id': veterinarioId,

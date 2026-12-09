@@ -19,7 +19,10 @@ import 'viewmodels/sesion_viewmodel.dart';
 ///
 /// - Sin sesión solo se puede ver /login y /registro.
 /// - El dueño empieza en /mascotas; el veterinario en /citas (su agenda).
-/// - Las rutas exclusivas de un rol redirigen al inicio del otro rol.
+/// - Registrar o editar pacientes y agendar citas es solo del veterinario;
+///   el mapa de veterinarias es solo del dueño.
+/// - Si el nombre del perfil no es válido (vacío o con números), se pide
+///   completarlo en /perfil antes de usar la app.
 class Rutas {
   Rutas._();
 
@@ -32,9 +35,9 @@ class Rutas {
   static String editarMascota(String id) => '/mascotas/$id/editar';
   static const citas = '/citas';
   static String cita(String id) => '/citas/$id';
-  static String nuevaCita({String? mascotaId, String? veterinarioId}) => Uri(
+  static String nuevaCita({String? mascotaId}) => Uri(
     path: '/citas/nueva',
-    queryParameters: {'mascota': ?mascotaId, 'veterinario': ?veterinarioId},
+    queryParameters: {'mascota': ?mascotaId},
   ).toString();
   static const mapa = '/mapa';
   static const perfil = '/perfil';
@@ -62,16 +65,20 @@ GoRouter crearRouter(SesionViewModel sesion) => GoRouter(
     final inicio = esVet ? Rutas.citas : Rutas.mascotas;
     if (enAuth || loc == Rutas.cargando) return inicio;
 
-    // Pantallas solo para dueños.
-    final soloDueno =
-        loc == Rutas.mascotas ||
+    // Primero hay que tener un nombre válido.
+    if (!(sesion.perfil?.nombreValido ?? true)) {
+      return loc == Rutas.perfil ? null : Rutas.perfil;
+    }
+
+    // Pantallas solo para veterinarios.
+    final soloVet =
         loc == Rutas.nuevaMascota ||
         loc.endsWith('/editar') ||
-        loc == Rutas.mapa ||
-        loc == '/citas/nueva';
-    if (esVet && soloDueno) return inicio;
-    // Pantallas solo para veterinarios.
-    if (!esVet && loc == Rutas.ubicacion) return inicio;
+        loc == '/citas/nueva' ||
+        loc == Rutas.ubicacion;
+    if (!esVet && soloVet) return inicio;
+    // Pantallas solo para dueños.
+    if (esVet && loc == Rutas.mapa) return inicio;
     return null;
   },
   routes: [
@@ -109,10 +116,8 @@ GoRouter crearRouter(SesionViewModel sesion) => GoRouter(
     ),
     GoRoute(
       path: '/citas/nueva',
-      builder: (_, state) => CitaFormScreen(
-        mascotaId: state.uri.queryParameters['mascota'],
-        veterinarioId: state.uri.queryParameters['veterinario'],
-      ),
+      builder: (_, state) =>
+          CitaFormScreen(mascotaId: state.uri.queryParameters['mascota']),
     ),
     GoRoute(
       path: '/citas/:id',

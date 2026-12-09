@@ -106,7 +106,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   prefixIcon: const Icon(Icons.badge_outlined),
                   border: const OutlineInputBorder(),
                 ),
-                validator: (v) => Validators.requerido(v, 'tu nombre'),
+                validator: Validators.nombrePersona,
               ),
               const SizedBox(height: 16),
               TextFormField(

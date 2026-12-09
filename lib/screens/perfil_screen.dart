@@ -7,7 +7,9 @@ import '../utils/validators.dart';
 import '../viewmodels/sesion_viewmodel.dart';
 import '../widgets/comunes.dart';
 
-/// Perfil del usuario. El veterinario además edita los datos de su clínica.
+/// Perfil del usuario: nombre (sin números) y rol. El veterinario además
+/// edita los datos de su clínica. Si el nombre no es válido, la app trae
+/// aquí al usuario hasta que lo corrija.
 class PerfilScreen extends StatefulWidget {
   const PerfilScreen({super.key});
 
@@ -31,6 +33,12 @@ class _PerfilScreenState extends State<PerfilScreen> {
     _clinica = TextEditingController(text: p.clinica ?? '');
     _telefono = TextEditingController(text: p.telefono ?? '');
     _direccion = TextEditingController(text: p.direccion ?? '');
+    // Si el nombre guardado no es válido, mostrar el error desde el inicio.
+    if (!p.nombreValido) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _formKey.currentState?.validate(),
+      );
+    }
   }
 
   @override
@@ -45,6 +53,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
   Future<void> _guardar() async {
     if (!_formKey.currentState!.validate()) return;
     final sesion = context.read<SesionViewModel>();
+    final completandoNombre = !sesion.perfil!.nombreValido;
     setState(() => _guardando = true);
     final error = await sesion.guardarPerfil(
       sesion.perfil!.copyWith(
@@ -57,6 +66,10 @@ class _PerfilScreenState extends State<PerfilScreen> {
     if (!mounted) return;
     setState(() => _guardando = false);
     mostrarMensaje(context, error ?? 'Perfil actualizado');
+    // Al completar el nombre por primera vez, llevar al inicio de su rol.
+    if (error == null && completandoNombre) {
+      context.go(sesion.esVeterinario ? Rutas.citas : Rutas.mascotas);
+    }
   }
 
   @override
@@ -83,6 +96,20 @@ class _PerfilScreenState extends State<PerfilScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (!p.nombreValido) ...[
+              Card(
+                color: colors.errorContainer,
+                child: ListTile(
+                  leading: Icon(Icons.badge, color: colors.onErrorContainer),
+                  title: const Text('Completa tu nombre'),
+                  subtitle: const Text(
+                    'Escribe tu nombre real, solo con letras, y guarda para '
+                    'continuar. Es el nombre que verá tu veterinario.',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Card(
               child: ListTile(
                 leading: CircleAvatar(
@@ -91,8 +118,11 @@ class _PerfilScreenState extends State<PerfilScreen> {
                     p.esVeterinario ? Icons.medical_services : Icons.pets,
                   ),
                 ),
-                title: Text(sesion.correo),
-                subtitle: Text('Rol: ${p.rol.texto}'),
+                title: Text(
+                  p.nombreValido ? p.nombre : 'Sin nombre',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                subtitle: Text(p.rol.texto),
               ),
             ),
             const SizedBox(height: 16),
@@ -103,7 +133,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 labelText: 'Nombre *',
                 border: OutlineInputBorder(),
               ),
-              validator: (v) => Validators.requerido(v, 'tu nombre'),
+              validator: Validators.nombrePersona,
             ),
             if (p.esVeterinario) ...[
               const SizedBox(height: 16),
@@ -114,8 +144,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   labelText: 'Nombre de la clínica *',
                   border: OutlineInputBorder(),
                 ),
-                validator: (v) =>
-                    Validators.requerido(v, 'el nombre de la clínica'),
+                validator: Validators.clinica,
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -123,6 +152,8 @@ class _PerfilScreenState extends State<PerfilScreen> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Teléfono',
+                  hintText: 'Ej. 71234567',
+                  prefixText: '+591 ',
                   border: OutlineInputBorder(),
                 ),
                 validator: Validators.telefono,
@@ -135,6 +166,7 @@ class _PerfilScreenState extends State<PerfilScreen> {
                   labelText: 'Dirección',
                   border: OutlineInputBorder(),
                 ),
+                maxLength: 100,
               ),
               const SizedBox(height: 16),
               Card(

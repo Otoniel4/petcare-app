@@ -13,7 +13,7 @@ import '../widgets/comunes.dart';
 import '../widgets/vacuna_form.dart';
 
 /// Detalle de una cita.
-/// - Veterinario: confirma, atiende (registra vacunas y notas) y completa.
+/// - Veterinario: atiende (registra vacunas y notas), completa o cancela.
 /// - Dueño: ve el estado y las notas del veterinario, y puede cancelar.
 class CitaDetailScreen extends StatefulWidget {
   const CitaDetailScreen({super.key, required this.citaId});
@@ -164,11 +164,13 @@ class _CitaDetailScreenState extends State<CitaDetailScreen> {
                     iconoEspecie(c.mascotaEspecie ?? ''),
                     'Mascota: ${c.mascotaNombre ?? '—'}',
                   ),
-                  _Dato(Icons.person, 'Dueño: ${c.duenoNombre ?? '—'}'),
-                  _Dato(
-                    Icons.medical_services,
-                    'Veterinario: ${c.veterinarioNombre ?? '—'}',
-                  ),
+                  if (esVet)
+                    _Dato(Icons.person, 'Dueño: ${c.duenoNombre ?? '—'}')
+                  else
+                    _Dato(
+                      Icons.medical_services,
+                      'Veterinario: ${c.veterinarioNombre ?? '—'}',
+                    ),
                 ],
               ),
             ),

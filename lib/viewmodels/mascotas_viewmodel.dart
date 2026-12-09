@@ -5,7 +5,8 @@ import '../repositories/imagen_repository.dart';
 import '../repositories/mascota_repository.dart';
 import '../utils/errores.dart';
 
-/// Lista de mascotas del dueño y operaciones de crear / editar / eliminar.
+/// Lista de mascotas: el dueño ve las suyas y el veterinario sus pacientes.
+/// Crear, editar y eliminar solo lo hace el veterinario.
 class MascotasViewModel extends ChangeNotifier {
   MascotasViewModel(this._repo, this._imagenes);
 
@@ -33,7 +34,7 @@ class MascotasViewModel extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final r = await _repo.listarMisMascotas();
+      final r = await _repo.listarMascotas();
       _mascotas = r.mascotas;
       _desdeCache = r.desdeCache;
     } catch (e) {
@@ -45,8 +46,10 @@ class MascotasViewModel extends ChangeNotifier {
 
   /// Guarda la mascota (nueva o editada). Si viene [foto], primero la sube a
   /// Cloudinary y guarda su URL. Devuelve un mensaje de error o null.
+  /// Para una mascota nueva hay que indicar el [duenoId].
   Future<String?> guardar(
     Mascota mascota, {
+    String? duenoId,
     Uint8List? foto,
     String? nombreFoto,
   }) async {
@@ -57,18 +60,10 @@ class MascotasViewModel extends ChangeNotifier {
           foto,
           nombreFoto ?? 'mascota.jpg',
         );
-        aGuardar = Mascota(
-          id: mascota.id,
-          nombre: mascota.nombre,
-          especie: mascota.especie,
-          raza: mascota.raza,
-          fechaNacimiento: mascota.fechaNacimiento,
-          peso: mascota.peso,
-          fotoUrl: url,
-        );
+        aGuardar = mascota.copyWith(fotoUrl: url);
       }
       if (aGuardar.id == null) {
-        await _repo.crearMascota(aGuardar);
+        await _repo.crearMascota(aGuardar, duenoId: duenoId!);
       } else {
         await _repo.actualizarMascota(aGuardar);
       }

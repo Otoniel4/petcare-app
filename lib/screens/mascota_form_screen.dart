@@ -14,8 +14,9 @@ import '../utils/validators.dart';
 import '../viewmodels/mascotas_viewmodel.dart';
 import '../widgets/comunes.dart';
 
-/// Formulario para agregar una mascota nueva o editar una existente,
-/// con foto opcional que se sube a Cloudinary.
+/// Formulario del veterinario para registrar un paciente nuevo (asignado a
+/// su dueño, que se busca por correo) o editar uno existente.
+/// La foto es opcional y se sube a Cloudinary.
 class MascotaFormScreen extends StatefulWidget {
   const MascotaFormScreen({super.key, this.mascotaId});
 
@@ -30,6 +31,7 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
   final _nombre = TextEditingController();
   final _raza = TextEditingController();
   final _peso = TextEditingController();
+  final _correoDueno = TextEditingController();
   String _especie = especies.first;
   DateTime? _nacimiento;
   String? _fotoUrl;
@@ -38,6 +40,12 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
   bool _guardando = false;
   bool _cargando = false;
   String? _errorCarga;
+
+  // Dueño: al crear se busca por correo; al editar solo se muestra.
+  ({String id, String nombre})? _dueno;
+  String? _duenoActual;
+  bool _buscandoDueno = false;
+  String? _errorDueno;
 
   bool get _editando => widget.mascotaId != null;
 
@@ -62,6 +70,7 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
       _especie = m.especie;
       _nacimiento = m.fechaNacimiento;
       _fotoUrl = m.fotoUrl;
+      _duenoActual = m.duenoNombre;
     } catch (e) {
       _errorCarga = mensajeError(e);
     }
@@ -73,7 +82,38 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
     _nombre.dispose();
     _raza.dispose();
     _peso.dispose();
+    _correoDueno.dispose();
     super.dispose();
+  }
+
+  Future<void> _buscarDueno() async {
+    final correo = _correoDueno.text.trim();
+    final invalido = Validators.correo(correo);
+    if (invalido != null) {
+      setState(() => _errorDueno = invalido);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _buscandoDueno = true;
+      _errorDueno = null;
+      _dueno = null;
+    });
+    try {
+      final dueno = await context.read<MascotaRepository>().buscarDueno(correo);
+      if (!mounted) return;
+      setState(() {
+        _dueno = dueno;
+        if (dueno == null) {
+          _errorDueno =
+              'No hay ningún dueño registrado con ese correo. '
+              'Pídele que cree su cuenta en PetCare como dueño.';
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => _errorDueno = mensajeError(e));
+    }
+    if (mounted) setState(() => _buscandoDueno = false);
   }
 
   Future<void> _elegirFecha() async {
@@ -131,7 +171,14 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
   }
 
   Future<void> _guardar() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formularioOk = _formKey.currentState!.validate();
+    if (!_editando && _dueno == null) {
+      setState(
+        () => _errorDueno ??= 'Busca al dueño por su correo antes de guardar',
+      );
+      return;
+    }
+    if (!formularioOk) return;
     setState(() => _guardando = true);
     final error = await context.read<MascotasViewModel>().guardar(
       Mascota(
@@ -143,6 +190,7 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
         peso: double.tryParse(_peso.text.replaceAll(',', '.')),
         fotoUrl: _fotoUrl,
       ),
+      duenoId: _dueno?.id,
       foto: _fotoNueva,
       nombreFoto: _nombreFoto,
     );
@@ -150,13 +198,113 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
     if (error == null) {
       mostrarMensaje(
         context,
-        _editando ? 'Cambios guardados' : 'Mascota registrada',
+        _editando ? 'Cambios guardados' : 'Paciente registrado',
       );
       context.pop(true);
     } else {
       setState(() => _guardando = false);
       mostrarMensaje(context, error);
     }
+  }
+
+  /// Bloque del dueño: buscador por correo (nuevo) o nombre fijo (edición).
+  Widget _seccionDueno() {
+    final colors = Theme.of(context).colorScheme;
+    if (_editando) {
+      return Card(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(Icons.person),
+          title: Text(
+            (_duenoActual?.isNotEmpty ?? false) ? _duenoActual! : 'Sin nombre',
+          ),
+          subtitle: const Text('Dueño'),
+        ),
+      );
+    }
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Dueño *', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              'Escribe el correo con el que el dueño se registró en PetCare.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _correoDueno,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _buscarDueno(),
+                    onChanged: (_) {
+                      if (_dueno != null || _errorDueno != null) {
+                        setState(() {
+                          _dueno = null;
+                          _errorDueno = null;
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: 'Correo del dueño',
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
+                      errorText: _errorDueno,
+                      errorMaxLines: 3,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: IconButton.filledTonal(
+                    tooltip: 'Buscar dueño',
+                    onPressed: _buscandoDueno ? null : _buscarDueno,
+                    icon: _buscandoDueno
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.search),
+                  ),
+                ),
+              ],
+            ),
+            if (_dueno != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.check_circle, color: colors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _dueno!.nombre.isEmpty
+                          ? 'Dueño encontrado'
+                          : 'Dueño: ${_dueno!.nombre}',
+                      style: TextStyle(
+                        color: colors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -213,14 +361,16 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
+            _seccionDueno(),
+            const SizedBox(height: 16),
             TextFormField(
               controller: _nombre,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Nombre *',
+                labelText: 'Nombre de la mascota *',
                 border: OutlineInputBorder(),
               ),
-              validator: (v) => Validators.requerido(v, 'el nombre'),
+              validator: Validators.nombreMascota,
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
@@ -243,6 +393,7 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
                 labelText: 'Raza',
                 border: OutlineInputBorder(),
               ),
+              validator: Validators.raza,
             ),
             const SizedBox(height: 16),
             InkWell(
@@ -294,7 +445,7 @@ class _MascotaFormScreenState extends State<MascotaFormScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(_editando ? 'Editar mascota' : 'Nueva mascota'),
+        title: Text(_editando ? 'Editar paciente' : 'Registrar paciente'),
       ),
       body: cuerpo,
     );

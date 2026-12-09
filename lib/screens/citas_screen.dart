@@ -11,8 +11,8 @@ import '../widgets/cita_tile.dart';
 import '../widgets/comunes.dart';
 
 /// Citas del usuario.
-/// - Dueño: "Mis citas", con botón para agendar una nueva.
-/// - Veterinario: "Agenda", su pantalla de inicio.
+/// - Dueño: "Mis citas", las que su veterinario agendó (solo consulta).
+/// - Veterinario: "Agenda", su pantalla de inicio, con botón para agendar.
 class CitasScreen extends StatelessWidget {
   const CitasScreen({super.key});
 
@@ -111,8 +111,9 @@ class _Citas extends StatelessWidget {
                   lista(
                     vm.proximas,
                     esVet
-                        ? 'No tienes citas pendientes'
-                        : 'No tienes citas agendadas',
+                        ? 'No tienes citas próximas'
+                        : 'No tienes citas próximas.\n'
+                              'Tu veterinario las agenda por ti.',
                   ),
                   lista(vm.historial, 'Todavía no hay citas pasadas'),
                 ],
@@ -121,12 +122,12 @@ class _Citas extends StatelessWidget {
           ],
         ),
         floatingActionButton: esVet
-            ? null
-            : FloatingActionButton.extended(
+            ? FloatingActionButton.extended(
                 onPressed: () => abrir(Rutas.nuevaCita()),
                 icon: const Icon(Icons.add),
-                label: const Text('Agendar cita'),
-              ),
+                label: const Text('Nueva cita'),
+              )
+            : null,
       ),
     );
   }

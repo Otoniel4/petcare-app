@@ -15,10 +15,10 @@ import '../widgets/cita_tile.dart';
 import '../widgets/comunes.dart';
 import '../widgets/vacuna_form.dart';
 
-/// Detalle de una mascota con vacunas e historial de citas.
-/// - Dueño: edita, elimina, registra vacunas y agenda citas.
-/// - Veterinario (solo si la mascota tiene cita con él): consulta y
-///   registra vacunas.
+/// Expediente de una mascota con vacunas e historial de citas.
+/// - Veterinario: registra vacunas y agenda citas; si es el veterinario a
+///   cargo, además edita o elimina al paciente.
+/// - Dueño: solo consulta el expediente de su mascota.
 class MascotaDetailScreen extends StatelessWidget {
   const MascotaDetailScreen({super.key, required this.mascotaId});
 
@@ -99,11 +99,13 @@ class _Detalle extends StatelessWidget {
       );
     }
 
+    final aCargo = esVet && m.veterinarioId == miId;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(m.nombre),
         actions: [
-          if (!esVet) ...[
+          if (aCargo) ...[
             IconButton(
               tooltip: 'Editar',
               icon: const Icon(Icons.edit),
@@ -125,8 +127,8 @@ class _Detalle extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
-            _Encabezado(mascota: m),
-            if (!esVet) ...[
+            _Encabezado(mascota: m, mostrarDueno: esVet),
+            if (esVet) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () async {
@@ -134,7 +136,7 @@ class _Detalle extends StatelessWidget {
                   vm.cargar();
                 },
                 icon: const Icon(Icons.event),
-                label: const Text('Agendar cita veterinaria'),
+                label: const Text('Agendar cita'),
               ),
             ],
             const SizedBox(height: 16),
@@ -151,7 +153,7 @@ class _Detalle extends StatelessWidget {
             for (final v in vm.vacunas)
               _VacunaTile(
                 vacuna: v,
-                puedeBorrar: !esVet || v.registradaPor == miId,
+                puedeBorrar: esVet && v.registradaPor == miId,
                 registradaPorVet:
                     v.registradaPor != null && v.registradaPor != m.userId,
               ),
@@ -178,19 +180,22 @@ class _Detalle extends StatelessWidget {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _registrarVacuna(context, m.id!),
-        icon: const Icon(Icons.vaccines),
-        label: const Text('Registrar vacuna'),
-      ),
+      floatingActionButton: esVet
+          ? FloatingActionButton.extended(
+              onPressed: () => _registrarVacuna(context, m.id!),
+              icon: const Icon(Icons.vaccines),
+              label: const Text('Registrar vacuna'),
+            )
+          : null,
     );
   }
 }
 
 class _Encabezado extends StatelessWidget {
-  const _Encabezado({required this.mascota});
+  const _Encabezado({required this.mascota, required this.mostrarDueno});
 
   final Mascota mascota;
+  final bool mostrarDueno;
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +218,8 @@ class _Encabezado extends StatelessWidget {
                       'Nació el ${formatoFecha(m.fechaNacimiento!)} (${m.edad})',
                     ),
                   if (m.peso != null) Text('Peso: ${m.peso} kg'),
+                  if (mostrarDueno && (m.duenoNombre?.isNotEmpty ?? false))
+                    Text('Dueño: ${m.duenoNombre}'),
                 ],
               ),
             ),

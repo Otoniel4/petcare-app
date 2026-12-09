@@ -7,8 +7,11 @@ import '../viewmodels/mascotas_viewmodel.dart';
 import '../viewmodels/sesion_viewmodel.dart';
 import '../widgets/comunes.dart';
 
-/// Inicio del dueño: lista de sus mascotas guardadas en Supabase
-/// (con copia local en SQLite para verlas sin internet).
+/// Lista de mascotas guardadas en Supabase (con copia local en SQLite para
+/// verlas sin internet).
+/// - Dueño: "Mis mascotas", solo consulta (las registra su veterinario).
+/// - Veterinario: "Pacientes", con el dueño de cada uno y botón para
+///   registrar un paciente nuevo.
 class MascotasScreen extends StatefulWidget {
   const MascotasScreen({super.key});
 
@@ -36,6 +39,7 @@ class _MascotasScreenState extends State<MascotasScreen> {
     final vm = context.watch<MascotasViewModel>();
     final sesion = context.watch<SesionViewModel>();
     final nombre = sesion.perfil?.nombre ?? '';
+    final esVet = sesion.esVeterinario;
 
     Widget cuerpo;
     if (vm.cargando && vm.mascotas.isEmpty) {
@@ -43,13 +47,22 @@ class _MascotasScreenState extends State<MascotasScreen> {
     } else if (vm.error != null && vm.mascotas.isEmpty) {
       cuerpo = ErrorConReintento(mensaje: vm.error!, onReintentar: vm.cargar);
     } else if (vm.mascotas.isEmpty) {
-      cuerpo = const MensajeCentro(
-        icono: Icons.pets,
-        titulo: 'Aún no tienes mascotas registradas',
-        detalle:
-            'Agrega tu primera mascota para llevar el control de sus '
-            'vacunas y agendar citas con un veterinario.',
-      );
+      cuerpo = esVet
+          ? const MensajeCentro(
+              icono: Icons.pets,
+              titulo: 'Aún no tienes pacientes',
+              detalle:
+                  'Registra a tu primer paciente con el correo de su dueño '
+                  'para llevar su expediente, vacunas y citas.',
+            )
+          : const MensajeCentro(
+              icono: Icons.pets,
+              titulo: 'Aún no tienes mascotas registradas',
+              detalle:
+                  'Tu veterinario registra a tu mascota en la consulta, con '
+                  'el correo de tu cuenta. Después verás aquí sus vacunas y '
+                  'citas.',
+            );
     } else {
       cuerpo = RefreshIndicator(
         onRefresh: vm.cargar,
@@ -74,11 +87,16 @@ class _MascotasScreenState extends State<MascotasScreen> {
                   title: Text(m.nombre),
                   subtitle: Text(
                     [
-                      m.especie,
-                      if (m.raza != null) m.raza!,
-                      if (m.edad != null) m.edad!,
-                    ].join(' · '),
+                      [
+                        m.especie,
+                        if (m.raza != null) m.raza!,
+                        if (m.edad != null) m.edad!,
+                      ].join(' · '),
+                      if (esVet && (m.duenoNombre?.isNotEmpty ?? false))
+                        'Dueño: ${m.duenoNombre}',
+                    ].join('\n'),
                   ),
+                  isThreeLine: esVet && (m.duenoNombre?.isNotEmpty ?? false),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _abrir(Rutas.mascota(m.id!)),
                 ),
@@ -90,25 +108,29 @@ class _MascotasScreenState extends State<MascotasScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mis mascotas'),
+        title: Text(esVet ? 'Pacientes' : 'Mis mascotas'),
         backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(24),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              'Hola${nombre.isEmpty ? '' : ', $nombre'} · ${sesion.correo}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ),
+        bottom: nombre.isEmpty
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(24),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Hola, $nombre',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+              ),
       ),
       body: cuerpo,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _abrir(Rutas.nuevaMascota),
-        icon: const Icon(Icons.add),
-        label: const Text('Agregar mascota'),
-      ),
+      floatingActionButton: esVet
+          ? FloatingActionButton.extended(
+              onPressed: () => _abrir(Rutas.nuevaMascota),
+              icon: const Icon(Icons.add),
+              label: const Text('Registrar paciente'),
+            )
+          : null,
     );
   }
 }

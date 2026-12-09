@@ -39,7 +39,7 @@ create trigger al_registrarse
 
 -- Los usuarios que ya existían quedan como dueños
 insert into public.perfiles (id, nombre, rol)
-select id, coalesce(raw_user_meta_data ->> 'nombre', split_part(email, '@', 1)),
+select id, coalesce(raw_user_meta_data ->> 'nombre', ''),
        case when raw_user_meta_data ->> 'rol' = 'veterinario' then 'veterinario' else 'dueno' end
 from auth.users
 on conflict (id) do nothing;
@@ -61,7 +61,7 @@ create trigger rol_fijo
   for each row execute function public.bloquear_cambio_rol();
 
 -- ============================================================
--- 2. Mascotas (del dueño) y vacunas
+-- 2. Mascotas (pacientes que registra el veterinario) y vacunas
 -- ============================================================
 create table if not exists public.mascotas (
   id               uuid primary key default gen_random_uuid(),
@@ -74,6 +74,16 @@ create table if not exists public.mascotas (
   created_at       timestamptz not null default now()
 );
 alter table public.mascotas add column if not exists foto_url text;
+-- Veterinario que registró al paciente y está a cargo de él
+alter table public.mascotas add column if not exists veterinario_id uuid
+  references public.perfiles (id) on delete set null;
+-- El dueño también apunta a su perfil (para mostrar su nombre en la app)
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'mascotas_dueno_fkey') then
+    alter table public.mascotas add constraint mascotas_dueno_fkey
+      foreign key (user_id) references public.perfiles (id) on delete cascade;
+  end if;
+end $$;
 
 -- user_id = quien registró la vacuna (el dueño o el veterinario que la aplicó)
 create table if not exists public.vacunas (
@@ -89,7 +99,7 @@ create table if not exists public.vacunas (
 create index if not exists vacunas_mascota_idx on public.vacunas (mascota_id);
 
 -- ============================================================
--- 3. Citas entre dueño y veterinario
+-- 3. Citas (las agenda el veterinario para sus pacientes)
 -- ============================================================
 create table if not exists public.citas (
   id              uuid primary key default gen_random_uuid(),
@@ -114,18 +124,70 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (select 1 from mascotas where id = m and user_id = auth.uid());
 $$;
 
+-- El veterinario atiende a la mascota si la registró o si tiene una cita con ella.
 create or replace function public.vet_atiende_mascota(m uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1 from citas
-    where mascota_id = m and veterinario_id = auth.uid() and estado <> 'cancelada'
-  );
+  select exists (select 1 from mascotas where id = m and veterinario_id = auth.uid())
+      or exists (
+        select 1 from citas
+        where mascota_id = m and veterinario_id = auth.uid() and estado <> 'cancelada'
+      );
 $$;
 
 create or replace function public.es_veterinario(u uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from perfiles where id = u and rol = 'veterinario');
 $$;
+
+-- El veterinario busca al dueño por su correo para asignarle un paciente.
+-- Solo devuelve id y nombre, y solo si quien pregunta es veterinario.
+create or replace function public.buscar_dueno(correo text)
+returns table (id uuid, nombre text)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.nombre
+  from auth.users u join perfiles p on p.id = u.id
+  where lower(u.email) = lower(trim(correo))
+    and p.rol = 'dueno'
+    and public.es_veterinario(auth.uid());
+$$;
+revoke all on function public.buscar_dueno(text) from public, anon;
+grant execute on function public.buscar_dueno(text) to authenticated;
+
+-- Pacientes que ya tenían citas quedan a cargo de ese veterinario.
+update public.mascotas m
+set veterinario_id = c.veterinario_id
+from (
+  select distinct on (mascota_id) mascota_id, veterinario_id
+  from public.citas order by mascota_id, created_at desc
+) c
+where m.id = c.mascota_id and m.veterinario_id is null;
+
+-- Citas: el dueño se toma de la mascota, y el dueño solo puede cancelar.
+create or replace function public.preparar_cita()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    select user_id into new.dueno_id from mascotas where id = new.mascota_id;
+    return new;
+  end if;
+  if auth.uid() = old.dueno_id and auth.uid() is distinct from old.veterinario_id then
+    if new.estado <> 'cancelada'
+       or new.fecha <> old.fecha
+       or new.motivo <> old.motivo
+       or new.mascota_id <> old.mascota_id
+       or new.veterinario_id <> old.veterinario_id
+       or new.notas is distinct from old.notas then
+      raise exception 'El dueño solo puede cancelar la cita';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists antes_de_guardar_cita on public.citas;
+create trigger antes_de_guardar_cita
+  before insert or update on public.citas
+  for each row execute function public.preparar_cita();
 
 -- ============================================================
 -- 5. Seguridad (Row Level Security)
@@ -135,7 +197,7 @@ alter table public.mascotas enable row level security;
 alter table public.vacunas  enable row level security;
 alter table public.citas    enable row level security;
 
--- Perfiles: cualquier usuario con sesión puede verlos (para elegir veterinario);
+-- Perfiles: cualquier usuario con sesión puede verlos (nombres y clínicas);
 -- cada uno solo crea y edita el suyo.
 drop policy if exists "perfiles visibles" on public.perfiles;
 create policy "perfiles visibles" on public.perfiles
@@ -147,22 +209,27 @@ drop policy if exists "editar mi perfil" on public.perfiles;
 create policy "editar mi perfil" on public.perfiles
   for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
--- Mascotas: el dueño hace todo; el veterinario solo ve las mascotas que tienen cita con él.
+-- Mascotas: el veterinario registra al paciente y lo asigna a un dueño.
+-- El dueño solo las consulta; el veterinario a cargo las edita y elimina.
 drop policy if exists "mascotas del usuario" on public.mascotas;
 drop policy if exists "ver mascotas" on public.mascotas;
 create policy "ver mascotas" on public.mascotas
   for select to authenticated using (user_id = auth.uid() or public.vet_atiende_mascota(id));
 drop policy if exists "crear mascotas" on public.mascotas;
 create policy "crear mascotas" on public.mascotas
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated
+  with check (veterinario_id = auth.uid()
+    and public.es_veterinario(auth.uid())
+    and not public.es_veterinario(user_id));
 drop policy if exists "editar mascotas" on public.mascotas;
 create policy "editar mascotas" on public.mascotas
-  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+  for update to authenticated
+  using (veterinario_id = auth.uid()) with check (veterinario_id = auth.uid());
 drop policy if exists "borrar mascotas" on public.mascotas;
 create policy "borrar mascotas" on public.mascotas
-  for delete to authenticated using (user_id = auth.uid());
+  for delete to authenticated using (veterinario_id = auth.uid());
 
--- Vacunas: las ven y registran el dueño de la mascota y el veterinario que la atiende.
+-- Vacunas: las ven el dueño y el veterinario; solo el veterinario las registra.
 drop policy if exists "vacunas del usuario" on public.vacunas;
 drop policy if exists "ver vacunas" on public.vacunas;
 create policy "ver vacunas" on public.vacunas
@@ -171,24 +238,22 @@ create policy "ver vacunas" on public.vacunas
 drop policy if exists "registrar vacunas" on public.vacunas;
 create policy "registrar vacunas" on public.vacunas
   for insert to authenticated
-  with check (user_id = auth.uid()
-    and (public.es_dueno_mascota(mascota_id) or public.vet_atiende_mascota(mascota_id)));
+  with check (user_id = auth.uid() and public.vet_atiende_mascota(mascota_id));
 drop policy if exists "borrar vacunas" on public.vacunas;
 create policy "borrar vacunas" on public.vacunas
-  for delete to authenticated
-  using (public.es_dueno_mascota(mascota_id) or user_id = auth.uid());
+  for delete to authenticated using (user_id = auth.uid());
 
--- Citas: el dueño las agenda para sus mascotas con un veterinario;
--- ambos las ven y las actualizan (confirmar, completar, cancelar).
+-- Citas: el veterinario las agenda para sus pacientes; el dueño las ve
+-- y puede cancelarlas (el trigger impide que cambie otra cosa).
 drop policy if exists "ver citas" on public.citas;
 create policy "ver citas" on public.citas
   for select to authenticated using (dueno_id = auth.uid() or veterinario_id = auth.uid());
 drop policy if exists "agendar citas" on public.citas;
 create policy "agendar citas" on public.citas
   for insert to authenticated
-  with check (dueno_id = auth.uid()
-    and public.es_dueno_mascota(mascota_id)
-    and public.es_veterinario(veterinario_id));
+  with check (veterinario_id = auth.uid()
+    and public.es_veterinario(auth.uid())
+    and public.vet_atiende_mascota(mascota_id));
 drop policy if exists "actualizar citas" on public.citas;
 create policy "actualizar citas" on public.citas
   for update to authenticated
@@ -196,4 +261,4 @@ create policy "actualizar citas" on public.citas
   with check (dueno_id = auth.uid() or veterinario_id = auth.uid());
 drop policy if exists "borrar citas" on public.citas;
 create policy "borrar citas" on public.citas
-  for delete to authenticated using (dueno_id = auth.uid());
+  for delete to authenticated using (veterinario_id = auth.uid());

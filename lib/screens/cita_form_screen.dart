@@ -4,49 +4,28 @@ import 'package:provider/provider.dart';
 
 import '../models/cita.dart';
 import '../repositories/cita_repository.dart';
-import '../repositories/local_db.dart';
-import '../repositories/perfil_repository.dart';
 import '../utils/errores.dart';
 import '../utils/formato.dart';
 import '../utils/validators.dart';
 import '../viewmodels/mascotas_viewmodel.dart';
 import '../viewmodels/sesion_viewmodel.dart';
-import '../viewmodels/veterinarios_viewmodel.dart';
 import '../widgets/comunes.dart';
 
-/// El dueño agenda una cita: elige mascota, veterinario, fecha, hora y motivo.
-class CitaFormScreen extends StatelessWidget {
-  const CitaFormScreen({super.key, this.mascotaId, this.veterinarioId});
+/// El veterinario agenda una cita para uno de sus pacientes: elige el
+/// paciente, la fecha, la hora y el motivo. El dueño la verá en su app.
+class CitaFormScreen extends StatefulWidget {
+  const CitaFormScreen({super.key, this.mascotaId});
 
   final String? mascotaId;
-  final String? veterinarioId;
 
   @override
-  Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (context) => VeterinariosViewModel(
-      context.read<PerfilRepository>(),
-      context.read<LocalDb>(),
-      context.read<SesionViewModel>().perfil!.id,
-    )..cargar(),
-    child: _Formulario(mascotaId: mascotaId, veterinarioId: veterinarioId),
-  );
+  State<CitaFormScreen> createState() => _CitaFormScreenState();
 }
 
-class _Formulario extends StatefulWidget {
-  const _Formulario({this.mascotaId, this.veterinarioId});
-
-  final String? mascotaId;
-  final String? veterinarioId;
-
-  @override
-  State<_Formulario> createState() => _FormularioState();
-}
-
-class _FormularioState extends State<_Formulario> {
+class _CitaFormScreenState extends State<CitaFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _motivo = TextEditingController();
   String? _mascotaId;
-  String? _veterinarioId;
   DateTime? _dia;
   TimeOfDay? _hora;
   bool _guardando = false;
@@ -55,7 +34,6 @@ class _FormularioState extends State<_Formulario> {
   void initState() {
     super.initState();
     _mascotaId = widget.mascotaId;
-    _veterinarioId = widget.veterinarioId;
     final mascotas = context.read<MascotasViewModel>();
     if (mascotas.mascotas.isEmpty) mascotas.cargar();
   }
@@ -93,13 +71,13 @@ class _FormularioState extends State<_Formulario> {
       await context.read<CitaRepository>().agendar(
         Cita(
           mascotaId: _mascotaId!,
-          veterinarioId: _veterinarioId!,
+          veterinarioId: context.read<SesionViewModel>().perfil!.id,
           fecha: fecha,
           motivo: _motivo.text.trim(),
         ),
       );
       if (!mounted) return;
-      mostrarMensaje(context, 'Cita agendada. El veterinario la confirmará.');
+      mostrarMensaje(context, 'Cita agendada. El dueño ya puede verla.');
       context.pop(true);
     } catch (e) {
       if (!mounted) return;
@@ -111,37 +89,26 @@ class _FormularioState extends State<_Formulario> {
   @override
   Widget build(BuildContext context) {
     final mascotasVm = context.watch<MascotasViewModel>();
-    final vets = context.watch<VeterinariosViewModel>();
     final hoy = DateTime.now();
 
     Widget cuerpo;
-    if ((vets.cargando && vets.veterinarios.isEmpty) ||
-        (mascotasVm.cargando && mascotasVm.mascotas.isEmpty)) {
+    if (mascotasVm.cargando && mascotasVm.mascotas.isEmpty) {
       cuerpo = const Center(child: CircularProgressIndicator());
-    } else if (vets.error != null) {
+    } else if (mascotasVm.error != null && mascotasVm.mascotas.isEmpty) {
       cuerpo = ErrorConReintento(
-        mensaje: vets.error!,
-        onReintentar: vets.cargar,
+        mensaje: mascotasVm.error!,
+        onReintentar: mascotasVm.cargar,
       );
     } else if (mascotasVm.mascotas.isEmpty) {
       cuerpo = const MensajeCentro(
         icono: Icons.pets,
-        titulo: 'Primero registra una mascota',
-      );
-    } else if (vets.veterinarios.isEmpty) {
-      cuerpo = const MensajeCentro(
-        icono: Icons.medical_services,
-        titulo: 'Todavía no hay veterinarios registrados',
-        detalle: 'Cuando un veterinario cree su cuenta aparecerá aquí.',
+        titulo: 'Primero registra un paciente',
+        detalle: 'Ve a la pestaña Pacientes y registra a la mascota.',
       );
     } else {
-      // Si la mascota o el veterinario recibidos ya no existen, se ignoran.
+      // Si el paciente recibido ya no existe, se ignora.
       if (_mascotaId != null && mascotasVm.buscar(_mascotaId!) == null) {
         _mascotaId = null;
-      }
-      if (_veterinarioId != null &&
-          !vets.veterinarios.any((v) => v.id == _veterinarioId)) {
-        _veterinarioId = null;
       }
       cuerpo = Form(
         key: _formKey,
@@ -151,40 +118,26 @@ class _FormularioState extends State<_Formulario> {
           children: [
             DropdownButtonFormField<String>(
               initialValue: _mascotaId,
+              isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Mascota *',
+                labelText: 'Paciente *',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.pets),
               ),
               items: [
                 for (final m in mascotasVm.mascotas)
-                  DropdownMenuItem(value: m.id, child: Text(m.nombre)),
-              ],
-              onChanged: (v) => setState(() => _mascotaId = v),
-              validator: (v) => v == null ? 'Elige una mascota' : null,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              initialValue: _veterinarioId,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Veterinario *',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.medical_services),
-                helperText: 'Tus favoritos (★) aparecen primero',
-              ),
-              items: [
-                for (final v in vets.veterinarios)
                   DropdownMenuItem(
-                    value: v.id,
+                    value: m.id,
                     child: Text(
-                      '${vets.esFavorito(v.id) ? '★ ' : ''}${v.nombreConClinica}',
+                      (m.duenoNombre?.isNotEmpty ?? false)
+                          ? '${m.nombre} · ${m.duenoNombre}'
+                          : m.nombre,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
-              onChanged: (v) => setState(() => _veterinarioId = v),
-              validator: (v) => v == null ? 'Elige un veterinario' : null,
+              onChanged: (v) => setState(() => _mascotaId = v),
+              validator: (v) => v == null ? 'Elige un paciente' : null,
             ),
             const SizedBox(height: 16),
             Row(
@@ -230,10 +183,14 @@ class _FormularioState extends State<_Formulario> {
               maxLength: 120,
               decoration: const InputDecoration(
                 labelText: 'Motivo *',
-                hintText: 'Ej. Vacuna anual, revisión general',
+                hintText: 'Ej. Vacuna anual, control, desparasitación',
                 border: OutlineInputBorder(),
               ),
-              validator: (v) => Validators.requerido(v, 'el motivo'),
+              validator: (v) {
+                final vacio = Validators.requerido(v, 'el motivo');
+                if (vacio != null) return vacio;
+                return v!.trim().length < 4 ? 'Describe un poco más' : null;
+              },
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -253,7 +210,7 @@ class _FormularioState extends State<_Formulario> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Agendar cita')),
+      appBar: AppBar(title: const Text('Nueva cita')),
       body: cuerpo,
     );
   }

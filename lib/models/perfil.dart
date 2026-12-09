@@ -1,3 +1,5 @@
+import '../utils/validators.dart';
+
 /// Rol de un usuario dentro de PetCare.
 enum Rol {
   dueno('dueno', 'Dueño de mascota'),
@@ -36,6 +38,10 @@ class Perfil {
 
   bool get esVeterinario => rol == Rol.veterinario;
   bool get tieneUbicacion => latitud != null && longitud != null;
+
+  /// Falso si el nombre está vacío o parece un usuario de correo
+  /// (por ejemplo "juan123"): la app pide corregirlo antes de continuar.
+  bool get nombreValido => Validators.nombrePersona(nombre) == null;
 
   /// Nombre para mostrar: "Dra. Ana · Clínica Patitas".
   String get nombreConClinica => [

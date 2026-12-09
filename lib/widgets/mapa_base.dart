@@ -3,7 +3,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Centro por defecto del mapa cuando aún no hay ubicaciones.
-const centroPorDefecto = LatLng(19.4326, -99.1332);
+/// (Cochabamba, Bolivia)
+const centroPorDefecto = LatLng(-17.3935, -66.1570);
 
 /// Mapa de OpenStreetMap (flutter_map) con la atribución visible.
 class MapaBase extends StatelessWidget {
