@@ -39,9 +39,14 @@ class SesionViewModel extends ChangeNotifier {
   void _alCambiarSesion(AuthState cambio) {
     switch (cambio.event) {
       case AuthChangeEvent.signedIn:
-        if (_perfil?.id != cambio.session?.user.id) cargarPerfil();
+        if (_estado != EstadoSesion.lista ||
+            _perfil?.id != cambio.session?.user.id) {
+          cargarPerfil();
+        }
       case AuthChangeEvent.signedOut:
-        _perfil = null;
+        // El perfil anterior se conserva hasta el próximo inicio de sesión
+        // para que las pantallas que se están cerrando no queden sin datos;
+        // el router lleva al login al cambiar el estado.
         _estado = EstadoSesion.sinSesion;
         notifyListeners();
       default:
