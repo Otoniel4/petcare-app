@@ -8,7 +8,7 @@ class CloudinaryConfig {
 
   static const String cloudName = String.fromEnvironment(
     'CLOUDINARY_CLOUD',
-    defaultValue: '',
+    defaultValue: 'de0wdtsfn',
   );
 
   static const String uploadPreset = String.fromEnvironment(

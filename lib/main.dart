@@ -72,6 +72,10 @@ class _PetCareAppState extends State<PetCareApp> {
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         routerConfig: _router,
+        // Calendarios, relojes y textos del sistema en español.
+        locale: const Locale('es'),
+        supportedLocales: const [Locale('es'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
       ),
     );
   }

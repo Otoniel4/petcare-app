@@ -145,6 +145,7 @@ class _FormularioState extends State<_Formulario> {
       }
       cuerpo = Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
